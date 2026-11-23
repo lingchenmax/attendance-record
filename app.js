@@ -446,7 +446,7 @@ async function loadAllData() {
         let crossQuery = dbClient.from('cross_list').select('*');
         if(!isAdmin) crossQuery = crossQuery.eq('emp_id', myEmpId);
         const { data: cross } = await crossQuery;
-        crossData = (cross || []).map(c => ({ name: c.name, id: c.emp_id, date: c.date, remark: c.remark, _id: c.id }));
+        crossData = (cross || []).map(c => ({ name: c.name, id: c.emp_id, date: c.date, remark: c.remark, next_end: c.next_end || '', _id: c.id }));
 
         let makeupQuery = dbClient.from('makeup_list').select('*');
         if(!isAdmin) makeupQuery = makeupQuery.eq('emp_id', myEmpId);
@@ -1408,7 +1408,7 @@ function renderExtraTables() {
             .filter(c => (!kwCross || c.name.includes(kwCross)) && (!monthCross || String(c.date).startsWith(monthCross)))
             .map((c) => {
                 const realIdx = crossIdx.get(c._id);
-                return `<tr><td>${c.name}</td><td>${c.id}</td><td>${c.date}</td><td>${c.remark}</td><td><button class="danger" onclick="delExtra('cross','${c._id}', ${realIdx})" style="padding:4px 8px;">删除</button></td></tr>`;
+                return `<tr><td>${c.name}</td><td>${c.id}</td><td>${c.date}</td><td>${c.remark || ''}</td><td><input type="time" class="cross-next-end-input" value="${normTimeInput(c.next_end)}" onchange="saveCrossNextEnd('${c._id}', this.value)"></td><td><button class="danger" onclick="delExtra('cross','${c._id}', ${realIdx})" style="padding:4px 8px;">删除</button></td></tr>`;
             }).join('');
     }
 
@@ -1487,7 +1487,7 @@ async function addExtra(type) {
         }; 
     } else if(type === 'cross') { 
         table = 'cross_list'; localArray = crossData; 
-        payload = { name: document.getElementById('crossName').value, emp_id: document.getElementById('crossId').value, date: document.getElementById('crossDate').value, remark: document.getElementById('crossRemark').value }; 
+        payload = { name: document.getElementById('crossName').value, emp_id: document.getElementById('crossId').value, date: document.getElementById('crossDate').value, remark: document.getElementById('crossRemark').value, next_end: normTimeInput(document.getElementById('crossNextEnd').value) || null }; 
     } else if(type === 'makeup') { 
         table = 'makeup_list'; localArray = makeupData; 
         payload = { name: document.getElementById('makeupName').value, emp_id: document.getElementById('makeupId').value, date: document.getElementById('makeupDate').value, start_time: document.getElementById('makeupStart').value, end_time: document.getElementById('makeupEnd').value }; 
@@ -1512,7 +1512,7 @@ async function addExtra(type) {
     
     const tempId = 'temp_' + Date.now();
     if(type === 'duty') localArray.push({ name: payload.name, id: payload.emp_id, date: payload.date, remark: payload.remark, _id: tempId });
-    else if(type === 'cross') localArray.push({ name: payload.name, id: payload.emp_id, date: payload.date, remark: payload.remark, _id: tempId });
+    else if(type === 'cross') localArray.push({ name: payload.name, id: payload.emp_id, date: payload.date, remark: payload.remark, next_end: payload.next_end || '', _id: tempId });
     else if(type === 'makeup') localArray.push({ name: payload.name, id: payload.emp_id, date: payload.date, start: payload.start_time, end: payload.end_time, _id: tempId });
     else if(type === 'special_ot') localArray.push({ name: payload.name, id: payload.emp_id, date: payload.date, start: payload.start_time, end: payload.end_time, hours: payload.hours, _id: tempId });
     else localArray.push({ name: payload.name, id: payload.emp_id, date: payload.date, type: payload.type, hours: payload.hours, _id: tempId });
@@ -1522,6 +1522,36 @@ async function addExtra(type) {
     if(!error && data && data.length > 0) {
         const realItem = localArray.find(item => item._id === tempId);
         if(realItem) realItem._id = data[0].id;
+    }
+    if(type === 'cross') {
+        const ne = document.getElementById('crossNextEnd');
+        if(ne) ne.value = '';
+    }
+}
+
+// 统一把时间规范成 HH:MM（供 time 输入框和数据库使用）
+function normTimeInput(value) {
+    if (!value) return '';
+    const m = String(value).match(/(\d{1,2}):(\d{1,2})/);
+    if (!m) return '';
+    const h = Math.min(23, parseInt(m[1], 10) || 0);
+    const mi = Math.min(59, parseInt(m[2], 10) || 0);
+    return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+}
+
+// 表格内直接编辑「次日下班时间」
+async function saveCrossNextEnd(dbId, value) {
+    const item = crossData.find(c => String(c._id) === String(dbId));
+    if (!item) return;
+    const prev = item.next_end || '';
+    const next = normTimeInput(value);
+    item.next_end = next;
+    if (String(dbId).startsWith('temp_')) return;
+    const { error } = await dbClient.from('cross_list').update({ next_end: next || null }).eq('id', dbId);
+    if (error) {
+        item.next_end = prev;
+        renderExtraTables();
+        alert('保存次日下班时间失败：' + (error.message || '请确认 cross_list 已增加 next_end 列'));
     }
 }
 
@@ -1552,6 +1582,23 @@ async function delExtra(type, dbId, idx) {
 }
 
 // ========== 5. 渲染业务数据 ==========
+// 次日上班卡规则：前一天跨天记录填写了「次日下班时间」时——
+// 1) 手填时间低于标准上班时间：排除次日「手填时间 + 60 分钟」之前的所有打卡；
+// 2) 手填时间达到或超过标准上班时间（含正好等于）：不排除打卡，上班卡按标准上班时间计算，下班卡仍按实际打卡。
+function crossNextDayRule(dateStr, id, realId, name) {
+    const prev = new Date(dateStr);
+    prev.setDate(prev.getDate() - 1);
+    const prevStr = prev.toISOString().split('T')[0];
+    const rec = crossData.find(c => c.date === prevStr && (c.id === id || c.id === realId || c.name === name));
+    if (!rec || !rec.next_end) return null;
+    const normalized = normTimeInput(rec.next_end);
+    if (!normalized) return null;
+    const hand = timeToMinutes(normalized);
+    const wStart = timeToMinutes(workStartTime);
+    if (hand >= wStart) return { cutoff: null, forceStart: true, hand };
+    return { cutoff: hand + 60, forceStart: false, hand };
+}
+
 function getDailyRecords(person, dateStr) {
     const name = cleanStr(person['人员姓名']);
     const id = cleanStr(person['集团工号']);
@@ -1563,6 +1610,10 @@ function getDailyRecords(person, dateStr) {
     else if (recordsIndex[`${name}_${dateStr}`]) dayRecs = [...recordsIndex[`${name}_${dateStr}`]];
     
     let dayRecsMin = dayRecs.map(t => timeToMinutes(t));
+
+    // 前一天跨天且填写了次日下班时间：手填不超过标准上班时间时排除窗口内的打卡
+    const crossRule = crossNextDayRule(dateStr, id, realId, name);
+    if (crossRule && crossRule.cutoff !== null) dayRecsMin = dayRecsMin.filter(t => t >= crossRule.cutoff);
 
     const makeup = makeupData.find(m => m.date === dateStr && (m.id === id || m.id === realId || m.name === name));
     let makeStart = null, makeEnd = null;
@@ -1584,7 +1635,12 @@ function getDailyRecords(person, dateStr) {
     // 打卡向上取整规则：加 0.01 分钟（约 0.6 秒），确保 8:00:00 也能精确进位到 8:30:00
     const roundUpCard = (min) => Math.ceil((min + 0.01) / 30) * 30;
 
-    if (makeStart !== null && cardStart !== null) {
+    if (crossRule && crossRule.forceStart) {
+        // 手填晚于标准上班时间：上班卡直接取标准值（不向上取整），有补卡时取二者较早值
+        const wStart = timeToMinutes(workStartTime);
+        rawStart = makeStart !== null ? Math.min(makeStart, wStart) : wStart;
+        start = rawStart;
+    } else if (makeStart !== null && cardStart !== null) {
         rawStart = Math.min(makeStart, cardStart);
         if (rawStart === makeStart) {
             start = makeStart; // 补卡时间原样算，不向上取整

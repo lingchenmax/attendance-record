@@ -44,6 +44,7 @@ body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f0f2f5; m
 .ent-card p { margin: 0 0 12px; color: #7f8c8d; font-size: 13px; line-height: 1.6; }
 .ent-card-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ent-code-input { width: 104px; padding: 8px; text-transform: uppercase; }
+.cross-next-end-input { width: 118px; padding: 4px 6px; }
 .ent-note { margin-top: 14px; font-size: 12px; color: #8a6d3b; background: #fff8e1; border: 1px solid #ffe8a3; padding: 10px 12px; border-radius: 6px; line-height: 1.6; }
 
 /* 联机房间浮层 */

@@ -26,7 +26,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
     <!-- ✅ 拆分：外链样式 -->
-    <link rel="stylesheet" href="style.css?v=20261121e">
+    <link rel="stylesheet" href="style.css?v=20261122c">
 </head>
 <body>
 
@@ -239,12 +239,14 @@
                 <input type="text" id="crossId" placeholder="工号">
                 <input type="date" id="crossDate">
                 <input type="text" id="crossRemark" placeholder="备注">
+                <input type="time" id="crossNextEnd" title="次日下班时间（如 02:00），用于次日上班卡排除参考">
                 <button class="success" onclick="addExtra('cross')">添加</button>
                 <!-- 🌟 新增月份筛选 -->
                 <input type="month" id="crossMonthFilter" onchange="renderExtraTables()" style="margin-left:auto;">
                 <input type="text" id="crossSearchName" placeholder="🔍 筛选跨天人员..." oninput="renderExtraTables()">
             </div>
-            <table id="crossTable"><thead><tr><th>姓名</th><th>工号</th><th>日期</th><th>备注</th><th>操作</th></tr></thead><tbody></tbody></table>
+            <table id="crossTable"><thead><tr><th>姓名</th><th>工号</th><th>日期</th><th>备注</th><th>次日下班时间</th><th>操作</th></tr></thead><tbody></tbody></table>
+            <p class="ent-note">「次日下班时间」由手工填写，仅用于次日上班卡判断：手填低于标准上班时间时，次日「手填时间 + 1 小时」之前的打卡都不算上班卡；手填达到或超过标准上班时间（含正好等于）时不做排除，上班时间直接按标准值计算。下班卡始终按实际打卡记录计算，手填值只作参考；留空则保持原有规则。</p>
         </div>
 
         <!-- 补卡名单 -->
@@ -753,8 +755,8 @@
 </div>
 
 <!-- ✅ 拆分：外链脚本（必须放在 DOM 之后） -->
-<script src="app.js?v=20261121e"></script>
-<script src="chess-engine.js?v=20261121e"></script>
-<script src="chess-online.js?v=20261121e"></script>
+<script src="app.js?v=20261122c"></script>
+<script src="chess-engine.js?v=20261122c"></script>
+<script src="chess-online.js?v=20261122c"></script>
 </body>
 </html>
