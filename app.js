@@ -761,7 +761,19 @@ document.getElementById('calcName').addEventListener('input', function() {
 });
 
 // ========== 导出长图功能 ==========
-function exportDetailImage(type) {
+// 浏览器会拦截同一手势内的多次自动下载（第一个文件成功后其余静默失败），
+// 因此必须一次生成单张图片：按 canvas 上限自动选择缩放比例，保证所有行都画进去。
+const EXPORT_MAX_SIDE = 16000;
+const EXPORT_MAX_AREA = 250000000;
+
+function computeExportScale(cssW, cssH) {
+    if (!(cssW > 0) || !(cssH > 0)) return 1;
+    const bySide = Math.min(EXPORT_MAX_SIDE / cssW, EXPORT_MAX_SIDE / cssH);
+    const byArea = Math.sqrt(EXPORT_MAX_AREA / (cssW * cssH));
+    return Math.max(0.05, Math.min(2, bySide, byArea));
+}
+
+function exportDetailImage(type, triggerBtn) {
     const containerId = type === 'ot' ? 'otResultContainer' : 'normalResultContainer';
     const container = document.getElementById(containerId);
     
@@ -769,48 +781,59 @@ function exportDetailImage(type) {
         return alert('没有可导出的数据，请先刷新计算！');
     }
 
+    const table = container.querySelector('table.detail-table');
+    if (!table || !table.tBodies[0]) return alert('没有可导出的表格数据，请先刷新计算！');
+
     const originalStyle = container.getAttribute('style') || '';
+    const originalTableMinWidth = table.style.minWidth;
 
     container.style.overflow = 'visible';
     container.style.maxHeight = 'none';
     container.style.height = 'auto';
     container.style.width = 'max-content';
 
-    const btn = event.target;
-    const originalText = btn.textContent;
-    btn.textContent = '⏳ 生成中...';
-    btn.disabled = true;
+    const btn = triggerBtn || ((typeof window.event !== 'undefined' && window.event && window.event.target) ? window.event.target : null);
+    const originalText = btn ? btn.textContent : '';
+    if (btn) { btn.textContent = '⏳ 生成中...'; btn.disabled = true; }
 
-    html2canvas(container, {
-        scale: 2, 
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        windowWidth: container.scrollWidth,
-        windowHeight: container.scrollHeight
-    }).then(canvas => {
+    const restoreStyle = () => {
         container.setAttribute('style', originalStyle);
-        btn.textContent = originalText;
-        btn.disabled = false;
+        table.style.minWidth = originalTableMinWidth;
+        if (btn) { btn.textContent = originalText; btn.disabled = false; }
+    };
 
-        const imgName = `${type === 'ot' ? '加班统计图' : '出勤统计图'}_${new Date().toISOString().split('T')[0]}.png`;
-        if (canvas.toBlob) {
-            canvas.toBlob(function (blob) {
-                if (!blob) { alert('生成图片失败，请重试。'); return; }
-                saveBlobFile(blob, imgName);
-            }, 'image/png');
-        } else {
-            const link = document.createElement('a');
-            link.download = imgName;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
+    (async () => {
+        try {
+            const cssW = Math.max(1, Math.ceil(container.scrollWidth || container.offsetWidth));
+            const cssH = Math.max(1, Math.ceil(container.scrollHeight || container.offsetHeight));
+            const scale = computeExportScale(cssW, cssH);
+
+            const canvas = await html2canvas(container, {
+                scale,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                width: cssW,
+                height: cssH,
+                windowWidth: cssW,
+                windowHeight: cssH
+            });
+
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (!blob) throw new Error('图片生成失败（toBlob 为空）');
+
+            const imgName = `${type === 'ot' ? '加班统计图' : '出勤统计图'}_${new Date().toISOString().split('T')[0]}.png`;
+            await saveBlobFile(blob, imgName);
+
+            if (scale < 0.6) {
+                alert(`数据量较大，图片已自动缩放（${Math.round(scale * 100)}%）以保证内容完整；如需更高清晰度，建议按月分批导出。`);
+            }
+        } catch (err) {
+            console.error('生成图片失败:', err);
+            alert('生成图片失败：' + (err && err.message ? err.message : '请检查浏览器控制台'));
+        } finally {
+            restoreStyle();
         }
-    }).catch(err => {
-        console.error('生成图片失败:', err);
-        alert('生成图片失败，请检查浏览器控制台。');
-        container.setAttribute('style', originalStyle);
-        btn.textContent = originalText;
-        btn.disabled = false;
-    });
+    })();
 }
 
 // ========== 6. 批量导入综合报表 ==========

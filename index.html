@@ -26,7 +26,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
     <!-- ✅ 拆分：外链样式 -->
-    <link rel="stylesheet" href="style.css?v=20261122c">
+    <link rel="stylesheet" href="style.css?v=20261201b">
 </head>
 <body>
 
@@ -125,7 +125,7 @@
                 <button class="warning" onclick="renderDetailTable('ot')">🔄 刷新计算</button>
                 <span id="otDisplayMonth" style="display:none; color:#0277bd; font-size:14px; font-weight:bold; margin: 0 10px;"></span>
                 <button onclick="exportDetailTable('ot')">📥 导出 CSV</button>
-                <button class="primary-dark" onclick="exportDetailImage('ot')">🖼️ 导出长图</button>
+                <button class="primary-dark" onclick="exportDetailImage('ot', this)">🖼️ 导出长图</button>
             </div>
             
             <div class="control-right">
@@ -158,7 +158,7 @@
                 <button class="warning" onclick="renderDetailTable('normal')">🔄 刷新计算</button>
                 <span id="normalDisplayMonth" style="display:none; color:#0277bd; font-size:14px; font-weight:bold; margin: 0 10px;"></span>
                 <button onclick="exportDetailTable('normal')">📥 导出 CSV</button>
-                <button class="primary-dark" onclick="exportDetailImage('normal')">🖼️ 导出长图</button>
+                <button class="primary-dark" onclick="exportDetailImage('normal', this)">🖼️ 导出长图</button>
             </div>
         </div>
         <div class="table-container" id="normalResultContainer"><p class="empty-text">请点击上方【🔄 刷新计算】按钮生成数据。</p></div>
@@ -755,8 +755,8 @@
 </div>
 
 <!-- ✅ 拆分：外链脚本（必须放在 DOM 之后） -->
-<script src="app.js?v=20261122c"></script>
-<script src="chess-engine.js?v=20261122c"></script>
-<script src="chess-online.js?v=20261122c"></script>
+<script src="app.js?v=20261201b"></script>
+<script src="chess-engine.js?v=20261201b"></script>
+<script src="chess-online.js?v=20261201b"></script>
 </body>
 </html>
