@@ -2050,11 +2050,17 @@ function renderDetailTable(type) {
                 const daySpecialOts = specialOtByDate.get(dateStr) || [];
 
                 const dayExtras = dayLeaves.filter(l => l.name === name || l.id === groupId || l.id === empId);
-                const leaveRec = dayExtras.find(l => l.type !== '出差');
+                const leaveRecs = [];
+                dayExtras.forEach(l => {
+                    if (l.type === '出差') return;
+                    const h = parseFloat(l.hours) || 0;
+                    if (h <= 0) return;
+                    const exist = leaveRecs.find(r => r.type === l.type);
+                    if (exist) exist.hours += h; else leaveRecs.push({ type: l.type, hours: h });
+                });
                 const tripRec = dayExtras.find(l => l.type === '出差');
                 
-                let leaveHours = leaveRec ? parseFloat(leaveRec.hours) || 0 : 0; 
-                let leaveType = leaveRec ? leaveRec.type : '';
+                const leaveHours = leaveRecs.reduce((sum, l) => sum + l.hours, 0);
                 if (leaveHours > 0) totalLeave++;
 
                 const recs = getDailyRecords(person, dateStr); const hours = calcDailyHours(recs.start, recs.end, isW);
@@ -2091,9 +2097,9 @@ function renderDetailTable(type) {
                 }
 
                 if (type === 'normal') {
-                    if (leaveHours > 0 && leaveType) {
-                        const shortType = leaveType.charAt(0); 
-                        cellHtml += `<div class="cell-leave">${shortType}${leaveHours}h</div>`;
+                    if (leaveRecs.length > 0) {
+                        const leaveTags = leaveRecs.map(l => `${l.type.charAt(0)}${l.hours}h`).join(' ');
+                        cellHtml += `<div class="cell-leave">${leaveTags}</div>`;
                     }
                     if (tripRec) {
                         cellHtml += `<div class="cell-trip">出差</div>`;
