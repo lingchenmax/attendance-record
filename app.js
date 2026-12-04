@@ -2026,9 +2026,9 @@ function renderDetailTable(type) {
         });
         
         if (type === 'ot') {
-            html += `<th>总加班<br>(h)</th><th>补卡<br>次数</th><th>请假<br>次数</th><th>缺勤<br>(h)</th>`;
+            html += `<th>总加班<br>(h)</th><th>补卡<br>次数</th><th>请假<br>次数</th>`;
         } else {
-            html += `<th>总出勤<br>(h)</th><th>餐补<br>(元)</th>`;
+            html += `<th>总出勤<br>(h)</th><th>缺勤<br>(h)</th><th>餐补<br>(元)</th>`;
         }
         html += `</tr></thead><tbody>`;
 
@@ -2078,10 +2078,10 @@ function renderDetailTable(type) {
                     displayVal = hours.overtime + specialOtHours; 
                     totalHours += displayVal;
                     if (dayMakeups.find(m => m.name === name || m.id === groupId || m.id === empId)) totalMakeup++;
-                    if (isW) { let absent = 8 - hours.normal - leaveHours; if (absent > 0) totalAbsent += absent; }
                 } else { 
                     displayVal = hours.workDuration + specialOtHours; 
                     totalHours += displayVal; 
+                    if (isW) { const absent = 8 - hours.normal; if (absent > 0) totalAbsent += absent; }
                     
                     if (displayVal >= 10) {
                         totalMeal += 22;
@@ -2113,9 +2113,10 @@ function renderDetailTable(type) {
             }
             
             if (type === 'ot') {
-                html += `<td style="font-weight:bold; background:#fff3cd;">${totalHours.toFixed(1)}</td><td>${totalMakeup}</td><td>${totalLeave}</td><td style="color:#e74c3c; font-weight:bold;">${totalAbsent > 0 ? totalAbsent.toFixed(1) : '0'}</td>`;
+                html += `<td style="font-weight:bold; background:#fff3cd;">${totalHours.toFixed(1)}</td><td>${totalMakeup}</td><td>${totalLeave}</td>`;
             } else { 
                 html += `<td style="font-weight:bold; background:#d4edda;">${totalHours.toFixed(1)}</td>`;
+                html += `<td style="color:#e74c3c; font-weight:bold;">${totalAbsent > 0 ? totalAbsent.toFixed(1) : '0'}</td>`;
                 html += `<td style="font-weight:bold; background:#fcf3cf; color:#d35400;">${totalMeal}</td>`;
             }
             html += `</tr>`;
@@ -2156,9 +2157,9 @@ function exportDetailTable(type) {
     const specialOtByDate = groupByDate(specialOtData);
     
     if (type === 'ot') {
-        headers.push('总加班(h)', '补卡次数', '请假次数', '缺勤时长(h)');
+        headers.push('总加班(h)', '补卡次数', '请假次数');
     } else {
-        headers.push('总出勤(h)', '餐补(元)');
+        headers.push('总出勤(h)', '缺勤时长(h)', '餐补(元)');
     }
 
     const csvData = [];
@@ -2195,8 +2196,8 @@ function exportDetailTable(type) {
             
             if (type === 'ot') {
                 if (dayMakeups.find(m => m.name === name || m.id === groupId || m.id === empId)) totalMakeup++;
-                if (isW) { let absent = 8 - hours.normal - leaveHours; if (absent > 0) totalAbsent += absent; }
             } else {
+                if (isW) { let absent = 8 - hours.normal; if (absent > 0) totalAbsent += absent; }
                 if (displayVal >= 10) totalMeal += 22;
                 else if (displayVal >= 4) totalMeal += 12;
             }
@@ -2205,9 +2206,9 @@ function exportDetailTable(type) {
         }
         
         if (type === 'ot') {
-            rowArray.push(totalHours, totalMakeup, totalLeave, totalAbsent);
+            rowArray.push(totalHours, totalMakeup, totalLeave);
         } else {
-            rowArray.push(totalHours, totalMeal);
+            rowArray.push(totalHours, totalAbsent, totalMeal);
         }
         csvData.push(rowArray);
     });
